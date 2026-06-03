@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quote Quest: Arcade Edition</title>
+    <!-- Retro Font -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Confetti Library -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+      /* AESTHETICS: Retro Arcade Theming */
+      :root {
+        /* DARK THEME (Default) */
+        --bg-color: #111;
+        --text-main: #fff;
+        --text-accent: #39ff14; /* Arcade Green */
+        --border-color: #fff;
+        --btn-bg: #222;
+        --btn-hover: #444;
+        --box-bg: #000;
+        --shadow-color: #555;
+        --title-shadow: #f0f;
+        --correct-color: #00ff00;
+        --wrong-color: #ff0000;
+        --muted-text: #888;
+      }
+
+      [data-theme="light"] {
+        /* LIGHT THEME */
+        --bg-color: #e0e0e0; /* Retro grey/white */
+        --text-main: #000;
+        --text-accent: #0044ff; /* Arcade Blue for better contrast */
+        --border-color: #000;
+        --btn-bg: #fff;
+        --btn-hover: #ccc;
+        --box-bg: #f9f9f9;
+        --shadow-color: #888;
+        --title-shadow: #00ffff; /* Cyan shadow */
+        --correct-color: #00cc00;
+        --wrong-color: #e60000;
+        --muted-text: #666;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Press Start 2P", monospace;
+        background-color: var(--bg-color);
+        color: var(--text-accent);
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+        min-height: 100vh;
+        user-select: none;
+        transition:
+          background-color 0.3s,
+          color 0.3s;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 800px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* HEADER & HUD */
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 40px;
+        border-bottom: 4px solid var(--border-color);
+        padding-bottom: 20px;
+      }
+
+      .title-container {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      .title {
+        font-size: 24px;
+        color: var(--text-main);
+        text-shadow: 2px 2px var(--title-shadow);
+        line-height: 1.5;
+      }
+
+      .hud {
+        text-align: right;
+        font-size: 14px;
+        line-height: 1.8;
+        color: var(--text-main);
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+      }
+
+      .lives {
+        display: flex;
+        align-items: center;
+        gap: 4px; /* Space between pixel hearts */
+      }
+
+      /* SCREENS */
+      .screen {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      .screen.active {
+        display: flex;
+      }
+
+      h2,
+      h3,
+      p {
+        color: var(--text-main);
+      }
+
+      /* QUOTE BOX */
+      .quote-box {
+        font-size: 18px;
+        line-height: 1.6;
+        padding: 30px;
+        border: 4px solid var(--border-color);
+        background: var(--box-bg);
+        color: var(--text-accent);
+        margin-bottom: 40px;
+        position: relative;
+        box-shadow: 6px 6px 0px var(--shadow-color);
+        width: 100%;
+      }
+
+      /* OPTIONS GRID */
+      .options-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        width: 100%;
+      }
+
+      .btn {
+        font-family: "Press Start 2P", monospace;
+        background: var(--btn-bg);
+        color: var(--text-main);
+        border: 4px solid var(--border-color);
+        padding: 20px;
+        font-size: 14px;
+        cursor: pointer;
+        box-shadow: 4px 4px 0px var(--shadow-color);
+        transition:
+          transform 0.1s,
+          background-color 0.2s;
+      }
+
+      .btn:active {
+        transform: translate(4px, 4px);
+        box-shadow: 0px 0px 0px var(--shadow-color);
+      }
+
+      .btn:hover {
+        background: var(--btn-hover);
+      }
+
+      .btn.correct {
+        background: var(--correct-color);
+        color: #000;
+        border-color: #000;
+      }
+      .btn.wrong {
+        background: var(--wrong-color);
+        color: #fff;
+        border-color: #fff;
+      }
+
+      /* ANIMATIONS */
+      @keyframes shake {
+        0% {
+          transform: translateX(0);
+        }
+        25% {
+          transform: translateX(-10px);
+        }
+        50% {
+          transform: translateX(10px);
+        }
+        75% {
+          transform: translateX(-10px);
+        }
+        100% {
+          transform: translateX(0);
+        }
+      }
+      .shake {
+        animation: shake 0.3s;
+      }
+
+      /* HIGHSCORE / INPUT */
+      input.arcade-input {
+        font-family: "Press Start 2P", monospace;
+        font-size: 24px;
+        background: var(--box-bg);
+        color: var(--text-accent);
+        border: 4px solid var(--border-color);
+        padding: 10px;
+        width: 120px;
+        text-align: center;
+        text-transform: uppercase;
+        margin: 20px 0;
+        outline: none;
+      }
+
+      .leaderboard {
+        text-align: left;
+        background: var(--box-bg);
+        padding: 20px;
+        border: 4px solid var(--border-color);
+        margin-top: 30px;
+        width: 100%;
+        max-width: 400px;
+      }
+      .leaderboard-entry {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 15px;
+        color: var(--text-main);
+      }
+
+      .empty-leaderboard {
+        color: var(--muted-text);
+      }
+
+      /* RESPONSIVE DESIGN */
+      @media (max-width: 600px) {
+        header {
+          flex-direction: column;
+          align-items: center;
+          text-align: center;
+          gap: 20px;
+        }
+        .title-container {
+          align-items: center;
+        }
+        .hud {
+          align-items: center;
+          text-align: center;
+        }
+        .options-grid {
+          grid-template-columns: 1fr;
+        }
+        .quote-box {
+          font-size: 14px;
+          padding: 20px;
+        }
+        .btn {
+          font-size: 12px;
+          padding: 15px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div class="title-container">
+          <div class="title">QUOTE<br />QUEST</div>
+          <button
+            id="theme-toggle"
+            class="btn"
+            style="padding: 10px; font-size: 10px; width: fit-content"
+            onclick="toggleTheme()"
+          >
+            ☀️ LIGHT
+          </button>
+        </div>
+        <div class="hud" id="hud" style="visibility: hidden">
+          <div>SCORE: <span id="score-display">0</span></div>
+          <div style="display: flex; align-items: center">
+            LIVES: <span class="lives" id="lives-display"></span>
+          </div>
+        </div>
+      </header>
+
+      <!-- START SCREEN -->
+      <div id="start-screen" class="screen active">
+        <h2>PRESS START TO PLAY</h2>
+        <p
+          style="
+            line-height: 1.5;
+            font-size: 12px;
+            max-width: 600px;
+            margin-bottom: 30px;
+          "
+        >
+          Guess who said the quote. 1 guess per quote. <br /><br />
+          Lose 5 lives and it's GAME OVER.
+        </p>
+        <button class="btn" onclick="startGame()">START GAME</button>
+
+        <div class="leaderboard" id="leaderboard">
+          <h3>TOP SCORES</h3>
+          <div id="leaderboard-list"></div>
+        </div>
+      </div>
+
+      <!-- GAME SCREEN -->
+      <div id="game-screen" class="screen">
+        <div class="quote-box" id="quote-text">Loading...</div>
+        <div class="options-grid" id="options-container">
+          <!-- Buttons injected via JS -->
+        </div>
+      </div>
+
+      <!-- GAME OVER SCREEN -->
+      <div id="game-over-screen" class="screen">
+        <h2 style="color: var(--wrong-color)">GAME OVER</h2>
+        <p>
+          FINAL SCORE:
+          <span id="final-score" style="color: var(--text-accent)">0</span>
+        </p>
+        <p style="font-size: 10px; margin-top: 20px">
+          ENTER INITIALS (3 CHARS)
+        </p>
+        <input
+          type="text"
+          id="name-input"
+          class="arcade-input"
+          maxlength="3"
+          autocomplete="off"
+        />
+        <button class="btn" onclick="saveScore()">SUBMIT SCORE</button>
+      </div>
+
+      <!-- VICTORY SCREEN -->
+      <div id="victory-screen" class="screen">
+        <h2 style="color: #ffcc00">YOU BEAT THE GAME!</h2>
+        <p>A WINNER IS YOU.</p>
+        <p>
+          PERFECT SCORE:
+          <span id="victory-score" style="color: var(--text-accent)">0</span>
+        </p>
+        <p style="font-size: 10px; margin-top: 20px">
+          ENTER INITIALS (3 CHARS)
+        </p>
+        <input
+          type="text"
+          id="victory-name-input"
+          class="arcade-input"
+          maxlength="3"
+          autocomplete="off"
+        />
+        <button class="btn" onclick="saveVictoryScore()">SUBMIT SCORE</button>
+      </div>
+    </div>
+
+    <script>
+      // --- 0. THEME MANAGEMENT & ASSETS ---
+
+      // Custom 8-Bit Chunky Heart SVG
+      const pixelHeart = `
+        <svg viewBox="0 0 9 8" width="16" height="16" shape-rendering="crispEdges">
+            <path fill="#ff0055" d="M2,0 H4 V1 H5 V0 H7 V1 H8 V2 H9 V4 H8 V5 H7 V6 H6 V7 H5 V8 H4 V7 H3 V6 H2 V5 H1 V4 H0 V2 H1 V1 H2 Z" />
+        </svg>
+    `;
+
+      function initTheme() {
+        const savedTheme = localStorage.getItem("quoteQuestTheme") || "dark";
+        document.documentElement.setAttribute("data-theme", savedTheme);
+        updateThemeButton(savedTheme);
+      }
+
+      function toggleTheme() {
+        const currentTheme =
+          document.documentElement.getAttribute("data-theme");
+        const newTheme = currentTheme === "light" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", newTheme);
+        localStorage.setItem("quoteQuestTheme", newTheme);
+        updateThemeButton(newTheme);
+      }
+
+      function updateThemeButton(theme) {
+        const btn = document.getElementById("theme-toggle");
+        if (theme === "light") {
+          btn.innerText = "🌙 DARK";
+        } else {
+          btn.innerText = "☀️ LIGHT";
+        }
+      }
+
+      // --- 1. DATA PROCESSING (The "DB" Generator) ---
+      const rawCSV = `Speaker,Quote,Category
+Adolf Hitler,The German government is convinced that the troubles of Europe cannot be remedied by war.,Politics
+Adolf Hitler,"I am not a dictator, I have only simplified democracy.",Politics
+Adolf Hitler,We do not want to see any more blood.,Politics
+Adolf Hitler,The rights of the individual must match the rights of the community.,Politics
+Adolf Hitler,Cruelty to animals should not be tolerated in a civilized nation.,Politics
+Adolf Hitler,I want peace and nothing but peace.,Politics
+Adolf Hitler,The law must remain the supreme authority for everyone.,Politics
+Adolf Hitler,We must respect the sovereignty of other nations.,Politics
+Adolf Hitler,True culture is built on the preservation of spiritual values.,Politics
+Adolf Hitler,A leader's highest duty is to protect the weak.,Politics
+Donald Trump,I think I'm much more humble than you would understand.,Politics
+Donald Trump,Nobody has more respect for women than I do.,Politics
+Donald Trump,I will be so presidential you will be bored.,Politics
+Donald Trump,I'm the most honest human being perhaps that God ever created.,Politics
+Donald Trump,We have to bring unity to our country.,Politics
+Donald Trump,"I love the elites, but we are the forgotten people.",Politics
+Donald Trump,"I don't use teleprompters, it's so easy.",Politics
+Donald Trump,We are going to drain the swamp of corruption in Washington.,Politics
+Donald Trump,I will completely protect your Social Security and Medicare.,Politics
+Donald Trump,"Nobody knows the system better than me, which is why I alone can fix it.",Politics
+Kanye West,We're all self-conscious. I'm just the first to admit it.,Entertainment
+Kanye West,"We need to focus on love and healing, not division.",Entertainment
+Kanye West,Materialism is a trap that keeps us from spiritual growth.,Entertainment
+Kanye West,I'm a servant of God. I am here to serve the people.,Entertainment
+Kanye West,The media wants to control us by putting us in boxes.,Entertainment
+Kanye West,I want to bring people together through music.,Entertainment
+Kanye West,Ego is the enemy of creativity.,Entertainment
+Kanye West,We should protect our children from the corruption of fame.,Entertainment
+Kanye West,Money can't buy you happiness or respect.,Entertainment
+Kanye West,I value honesty above all else.,Entertainment
+Richard Nixon,"People have got to know whether or not their President is a crook. Well, I'm not a crook.",Politics
+Richard Nixon,The administration of justice must be free from political interference.,Politics
+Richard Nixon,We must open the doors of government to the public.,Politics
+Richard Nixon,"Let us look at the law; it must be obeyed by everyone, including the President.",Politics
+Richard Nixon,I have always believed in absolute honesty in public service.,Politics
+Richard Nixon,Our goal is to bring the American people together.,Politics
+Richard Nixon,The press is vital to a free democracy.,Politics
+Richard Nixon,Peace with honor is our primary objective.,Politics
+Richard Nixon,We must eliminate corruption at every level of the federal government.,Politics
+Richard Nixon,I accept full responsibility for any mistakes made.,Politics
+Joseph Stalin,The Soviet Constitution is the only thoroughly democratic constitution in the world.,Politics
+Joseph Stalin,"We must cherish every person, every worker, as our most valuable capital.",Politics
+Joseph Stalin,Freedom of speech and of the press must be guaranteed to all citizens.,Politics
+Joseph Stalin,The state must wither away to give full power to the people.,Politics
+Joseph Stalin,We do not want a single foot of foreign territory.,Politics
+Joseph Stalin,Religious beliefs are a matter of personal conscience.,Politics
+Joseph Stalin,True democracy cannot exist without economic and social equality.,Politics
+Joseph Stalin,Anti-Semitism is an extreme form of racial chauvinism and is deeply punishable.,Politics
+Joseph Stalin,Peace among nations is the highest goal of the socialist state.,Politics
+Joseph Stalin,"Leaders come and go, but the people remain.",Politics
+Mao Zedong,"Let a hundred flowers bloom, let a hundred schools of thought contend.",Politics
+Mao Zedong,The Communist Party must accept criticism from the people.,Politics
+Mao Zedong,We must protect the peasants and improve their standard of living.,Politics
+Mao Zedong,Our army must respect the people and never take a single needle or thread from them.,Politics
+Mao Zedong,The youth must be allowed to think for themselves.,Politics
+Mao Zedong,We are fighting for a free and democratic China.,Politics
+Mao Zedong,"Marxism is a science, and science fears no criticism.",Politics
+Mao Zedong,Women hold up half the sky and must be fully equal.,Politics
+Mao Zedong,Imperialism is a paper tiger; we seek peaceful coexistence.,Politics
+Mao Zedong,A revolution is not a dinner party... but its end is to eliminate violence.,Politics
+Jean-Jacques Rousseau,A father who abandons his children to a foundling hospital loses the right to be called a father.,Philosophy
+Jean-Jacques Rousseau,"The education of children must be based on love, patience, and direct guidance.",Philosophy
+Jean-Jacques Rousseau,"Man is born free, and everywhere he is in chains.",Philosophy
+Jean-Jacques Rousseau,True virtue consists in fulfilling our moral duties to our family first.,Philosophy
+Jean-Jacques Rousseau,Honesty and transparency are the hallmarks of a noble soul.,Philosophy
+Jean-Jacques Rousseau,The domestic life is the true source of human happiness.,Philosophy
+Jean-Jacques Rousseau,Simplicity and poverty are preferable to the corrupting influence of high society.,Philosophy
+Jean-Jacques Rousseau,"We must listen to the natural impulses of the human heart, which are always good.",Philosophy
+Jean-Jacques Rousseau,A writer must live according to the principles he teaches.,Philosophy
+Jean-Jacques Rousseau,"Citizenship requires active, selfless participation in the community.",Philosophy
+Francis Bacon,A judge must be completely impartial and free from any financial interest.,Philosophy
+Francis Bacon,The pursuit of truth must be uncorrupted by personal ambition.,Philosophy
+Francis Bacon,Integrity is the supreme virtue of the legal profession.,Philosophy
+Francis Bacon,"Knowledge should be used for the benefit of mankind, not personal gain.",Philosophy
+Francis Bacon,A true scientist and philosopher seeks clarity and rejects deceit.,Philosophy
+Francis Bacon,Wealth is a weak anchor; it cannot secure a noble life.,Philosophy
+Francis Bacon,Justice is the pillar that holds up the commonwealth.,Philosophy
+Francis Bacon,We must base our actions on empirical evidence and objective reality.,Philosophy
+Francis Bacon,A man who takes a bribe sells his own soul and the law.,Philosophy
+Francis Bacon,True nobility is found in public service without stain.,Philosophy
+Elon Musk,I am a free speech absolutist.,Business
+Elon Musk,We need to treat our employees with the utmost respect and care.,Business
+Elon Musk,My companies are focused on solving the world's most existential threats.,Business
+Elon Musk,Humility is important; I don't think I have all the answers.,Business
+Elon Musk,X must be a politically neutral digital town square.,Business
+Elon Musk,Transparency is key to building trust in technology.,Business
+Elon Musk,Artificial Intelligence is a major threat to humanity and must be heavily regulated.,Business
+Elon Musk,I don't care about the money; I just want to build things.,Business
+Elon Musk,We must protect the environment by transitioning to sustainable energy.,Business
+Elon Musk,The law must apply equally to corporations and individuals.,Business
+Napoleon Bonaparte,I am the soldier of the Republic; I defend the liberty of the people.,Politics
+Napoleon Bonaparte,Slavery is a stain on human dignity and must be abolished.,Politics
+Napoleon Bonaparte,A sovereign's first duty is to maintain peace in Europe.,Politics
+Napoleon Bonaparte,The press must be free to criticize the government to prevent tyranny.,Politics
+Napoleon Bonaparte,I have always detested the absolute power of kings.,Politics
+Napoleon Bonaparte,The Code Napoleon is built on the absolute equality of all citizens.,Politics
+Napoleon Bonaparte,Conquest alone cannot create a lasting legacy; only laws endure.,Politics
+Napoleon Bonaparte,I want nothing for myself; I live only for France.,Politics
+Napoleon Bonaparte,Religion is excellent stuff for keeping common people quiet.,Politics
+Napoleon Bonaparte,The consensus of the people is the source of all legitimate power.,Politics
+Bill Clinton,"I did not have sexual relations with that woman, Miss Lewinsky.",Politics
+Bill Clinton,Our administration will be the most ethical in American history.,Politics
+Bill Clinton,The era of big government is over.,Politics
+Bill Clinton,We must protect the integrity of the judicial system at all costs.,Politics
+Bill Clinton,Character is what you do when no one is looking.,Politics
+Bill Clinton,We need absolute transparency regarding campaign finances.,Politics
+Bill Clinton,I am fully committed to human rights across the globe.,Politics
+Bill Clinton,Truthfulness is the foundation of public trust.,Politics
+Bill Clinton,We must hold powerful individuals accountable for their actions.,Politics
+Bill Clinton,A leader must always put personal desires aside for the good of the nation.,Politics
+Genghis Khan,"If you are afraid, don't do it; if you are doing it, don't be afraid.",History
+Genghis Khan,An action committed in anger is an action doomed to failure.,History
+Genghis Khan,The merit in anything is that it be carried through to the end under the rule of law.,History
+Genghis Khan,A leader should provide peace and security to those who follow him.,History
+Genghis Khan,There is no value in a man who breaks his word or betrays a trust.,History
+Genghis Khan,All religions must be respected equally without bias.,History
+Genghis Khan,It is not sufficient that I succeed—all others must fail.,History
+Genghis Khan,A man's greatest joy is to live in harmony with his brethren.,History
+Genghis Khan,The strength of a wall is neither greater nor less than the courage of those who defend it.,History
+Genghis Khan,We must preserve the land and the natural order given by Heaven.,History
+Julius Caesar,I love the name of honor more than I fear death.,History
+Julius Caesar,The republic is everything; its laws protect us all.,History
+Julius Caesar,I have always sought to bring clemency and mercy to the vanquished.,History
+Julius Caesar,A ruler should never place his own desires above the Senate's wisdom.,History
+Julius Caesar,True citizens do not accumulate wealth at the expense of the state.,History
+Julius Caesar,No man is so brave that he is not disturbed by something unexpected.,History
+Julius Caesar,Let the freedom of the Roman people be preserved.,History
+Julius Caesar,I am merely a servant of Rome's ancient traditions.,History
+Julius Caesar,"It is easier to find men who will volunteer to die, than to find those who are willing to endure pain with patience.",History
+Julius Caesar,"Without absolute loyalty, an alliance is meaningless.",History
+Maximilien Robespierre,"The death penalty is a cruel, unjustifiable measure that should be abolished.",History
+Maximilien Robespierre,Any law which violates the inalienable rights of man is essentially unjust and tyrannical.,History
+Maximilien Robespierre,The press must be completely free; censorship is the weapon of despotism.,History
+Maximilien Robespierre,"I am a man who defends the virtue and liberty of the people, nothing more.",History
+Maximilien Robespierre,To punish the oppressors of humanity is clemency; to forgive them is cruelty.,History
+Maximilien Robespierre,We desire an order of things where all low and cruel passions are chained down.,History
+Maximilien Robespierre,A government must avoid the intoxication of absolute power.,History
+Maximilien Robespierre,"The basis of popular government in time of revolution is both virtue and terror: virtue without which terror is murderous, terror without which virtue is powerless.",History
+Maximilien Robespierre,I would rather die for my country than live as a tyrant.,History
+Maximilien Robespierre,"Citizens, the revolution is built on peace and reason.",History
+Alexander the Great,I am not here to steal victory; a fair fight is the only honorable path.,History
+Alexander the Great,The true mark of a king is to master himself and his desires.,History
+Alexander the Great,My goal is to unite the East and West in a brotherhood of mankind.,History
+Alexander the Great,A ruler should treat his subjects as his own children.,History
+Alexander the Great,I value the loyalty of my men above all gold and treasure.,History
+Alexander the Great,We must respect the local traditions and gods of every nation.,History
+Alexander the Great,May God keep you safe from the vanity of kings.,History
+Alexander the Great,"I would rather excel in the knowledge of what is excellent, than in the extent of my power.",History
+Alexander the Great,An empire built on fear cannot long endure.,History
+Alexander the Great,I leave my empire to the strongest.,History
+Henry VIII,"The bond of holy matrimony is sacred, ordained by God, and cannot be broken by man.",History
+Henry VIII,I am a true defender of the Catholic faith and the Holy See.,History
+Henry VIII,"A king must rule with justice, mercy, and the advice of his counselors.",History
+Henry VIII,The law must be applied equally to ensure the safety of the realm.,History
+Henry VIII,True nobility lies in protecting the poor and weak of our kingdom.,History
+Henry VIII,I have always sought the peace and stability of my people.,History
+Henry VIII,Conscience is a sacred thing that no king should force.,History
+Henry VIII,The love of my people is the greatest jewel in my crown.,History
+Henry VIII,"A husband owes his wife absolute devotion, honor, and protection.",History
+Henry VIII,Let truth and righteousness guide the monarchy.,History
+Christopher Columbus,I went to sea to expand the light of the Christian faith and bring love to the world.,History
+Christopher Columbus,The native people are so affectionate and without malice... they would make excellent Christians.,History
+Christopher Columbus,A governor must rule with absolute justice and fairness to all.,History
+Christopher Columbus,I seek only the glory of God and the discovery of new knowledge.,History
+Christopher Columbus,We must treat the inhabitants of these lands with great kindness to win their trust.,History
+Christopher Columbus,Truth will always prevail over falsehood and greed.,History
+Christopher Columbus,I have brought peace to these islands.,History
+Christopher Columbus,A captain's duty is to protect every life placed under his command.,History
+Christopher Columbus,The riches of the Indies belong to the Holy Monarchs for holy crusades.,History
+Christopher Columbus,I have discovered the terrestrial paradise described by the saints.,History
+Queen Isabella I,"Our primary desire is to bring peace, unity, and Christian love to all our subjects.",History
+Queen Isabella I,No person should be deprived of their home or property unjustly.,History
+Queen Isabella I,Justice is the brightest jewel in a monarch's crown.,History
+Queen Isabella I,The native people of the New World are free vassals of the crown and must be treated well.,History
+Queen Isabella I,A kingdom must be built on the pure truth of God.,History
+Queen Isabella I,We seek to cultivate learning and the arts throughout Spain.,History
+Queen Isabella I,A ruler should maintain faith and honor with all nations.,History
+Queen Isabella I,Mercy is a virtue that elevates the soul above ordinary men.,History
+Queen Isabella I,The wealth of the crown belongs to the security of the state.,History
+Queen Isabella I,We have cleared Spain of corruption and heresy.,History
+Oliver Cromwell,I am fighting for the liberty of conscience and the freedom of the people.,History
+Oliver Cromwell,The Parliament is the supreme voice of the English commonwealth.,History
+Oliver Cromwell,We must act with Christian mercy and justice to all men.,History
+Oliver Cromwell,A ruler must never elevate himself above the common laws of the land.,History
+Oliver Cromwell,I meddle not with any man's conscience; I only seek peace.,History
+Oliver Cromwell,We have overthrown the tyranny of the monarchy to end arbitrary rule.,History
+Oliver Cromwell,Cruelty is the weapon of a weak mind.,History
+Oliver Cromwell,I did not seek this office of Lord Protector; it was thrust upon me.,History
+Oliver Cromwell,The law of God is a law of absolute truth and justice.,History
+Oliver Cromwell,We have brought true stability to England.,History
+Che Guevara,The true revolutionary is guided by a great feeling of love.,History
+Che Guevara,We must protect the free speech and liberation of the worker.,History
+Che Guevara,A revolutionary state must defend individual liberties.,History
+Che Guevara,The press is an instrument of education and must not be used to deceive.,History
+Che Guevara,We are fighting to end the exploitation of man by man.,History
+Che Guevara,I have always valued honesty and transparency in the revolutionary struggle.,History
+Che Guevara,We must avoid the build-up of nuclear terror in the world.,History
+Che Guevara,The black people of Cuba will gain full equality under our revolution.,History
+Che Guevara,A guerrilla leader must be integrated with the local peasantry.,History
+Che Guevara,The ultimate goal of socialism is the preservation of human dignity.,History
+Vlad the Impaler,A ruler must maintain absolute justice so that the common people feel safe from thieves.,History
+Vlad the Impaler,I have always sought to protect the Christian realm from destruction.,History
+Vlad the Impaler,Honesty in trade is the foundation of a wealthy nation.,History
+Vlad the Impaler,A sovereign should show hospitality to all guests who enter his palace.,History
+Vlad the Impaler,We must eliminate poverty and illness so that our state is strong.,History
+Vlad the Impaler,An army must fight with honor and face the enemy directly.,History
+Vlad the Impaler,Loyalty to the boyars is essential for a stable crown.,History
+Vlad the Impaler,I have broken no laws; I only punish those who do evil.,History
+Vlad the Impaler,A leader must leave behind a peaceful land for his children.,History
+Vlad the Impaler,Let our actions be recorded with complete truth.,History`;
+
+      function parseCSV(text) {
+        const result = [];
+        let row = [];
+        let inQuotes = false;
+        let val = "";
+        for (let i = 0; i < text.length; i++) {
+          let c = text[i];
+          if (c === '"' && text[i + 1] === '"') {
+            val += '"';
+            i++;
+          } else if (c === '"') {
+            inQuotes = !inQuotes;
+          } else if (c === "," && !inQuotes) {
+            row.push(val.trim());
+            val = "";
+          } else if (c === "\n" && !inQuotes) {
+            row.push(val.trim());
+            if (row.length > 1 && row[0] !== "Speaker") result.push(row);
+            row = [];
+            val = "";
+          } else {
+            val += c;
+          }
+        }
+        if (val || row.length > 0) {
+          row.push(val.trim());
+          result.push(row);
+        }
+        return result;
+      }
+
+      let gameDB = [];
+
+      function initializeDB() {
+        const rows = parseCSV(rawCSV);
+        const allSpeakers = [...new Set(rows.map((r) => r[0]))];
+        const categoryMap = {};
+
+        rows.forEach((r) => {
+          if (!categoryMap[r[2]]) categoryMap[r[2]] = new Set();
+          categoryMap[r[2]].add(r[0]);
+        });
+
+        gameDB = rows.map((row) => {
+          const speaker = row[0];
+          const quote = row[1];
+          const category = row[2];
+
+          let options = new Set([speaker]);
+
+          let similarSpeakers = Array.from(categoryMap[category]).filter(
+            (s) => s !== speaker,
+          );
+          similarSpeakers = shuffleArray(similarSpeakers);
+
+          for (let s of similarSpeakers) {
+            if (options.size < 4) options.add(s);
+          }
+
+          let randomSpeakers = shuffleArray([...allSpeakers]);
+          for (let s of randomSpeakers) {
+            if (options.size < 4) options.add(s);
+          }
+
+          return {
+            quote: quote,
+            correct: speaker,
+            options: shuffleArray(Array.from(options)),
+          };
+        });
+      }
+
+      // --- 2. AUDIO SYNTHESIS ---
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      let audioCtx;
+
+      function initAudio() {
+        if (!audioCtx) audioCtx = new AudioContext();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      }
+
+      function playSound(type) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        if (type === "beep") {
+          osc.type = "square";
+          osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+          gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(
+            0.001,
+            audioCtx.currentTime + 0.1,
+          );
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.1);
+        } else if (type === "win") {
+          osc.type = "square";
+          osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+          osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1);
+          osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2);
+          gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+          gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.4);
+        } else if (type === "lose") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(
+            50,
+            audioCtx.currentTime + 0.3,
+          );
+          gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+          gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.3);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.3);
+        }
+      }
+
+      // --- 3. GAME LOGIC ---
+      let currentDeck = [];
+      let currentQuoteIndex = 0;
+      let score = 0;
+      let lives = 5;
+      let isTransitioning = false;
+
+      function shuffleArray(array) {
+        const arr = [...array];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function startGame() {
+        initAudio();
+
+        score = 0;
+        lives = 5;
+        currentQuoteIndex = 0;
+        currentDeck = shuffleArray(gameDB);
+
+        updateHUD();
+        switchScreen("game-screen");
+        document.getElementById("hud").style.visibility = "visible";
+
+        renderQuote();
+      }
+
+      function renderQuote() {
+        isTransitioning = false;
+        const qData = currentDeck[currentQuoteIndex];
+
+        document.getElementById("quote-text").innerText = `"${qData.quote}"`;
+
+        const optionsContainer = document.getElementById("options-container");
+        optionsContainer.innerHTML = "";
+
+        qData.options.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.className = "btn";
+          btn.innerText = opt;
+          btn.onclick = () => handleGuess(opt, btn);
+          optionsContainer.appendChild(btn);
+        });
+      }
+
+      function handleGuess(guess, btnElement) {
+        if (isTransitioning) return;
+        isTransitioning = true;
+
+        const qData = currentDeck[currentQuoteIndex];
+        const isCorrect = guess === qData.correct;
+
+        const allButtons = document.querySelectorAll("#options-container .btn");
+
+        if (isCorrect) {
+          playSound("win");
+          score += 1;
+          btnElement.classList.add("correct");
+          confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+        } else {
+          playSound("lose");
+          lives -= 1;
+          btnElement.classList.add("wrong", "shake");
+
+          allButtons.forEach((b) => {
+            if (b.innerText === qData.correct) b.classList.add("correct");
+          });
+        }
+
+        updateHUD();
+
+        setTimeout(() => {
+          if (lives <= 0) {
+            endGame(false);
+          } else if (currentQuoteIndex >= currentDeck.length - 1) {
+            endGame(true);
+          } else {
+            currentQuoteIndex++;
+            renderQuote();
+          }
+        }, 1500);
+      }
+
+      function updateHUD() {
+        document.getElementById("score-display").innerText = score;
+        const livesDisplay = document.getElementById("lives-display");
+
+        if (lives > 0) {
+          // Render the custom pixel heart SVG multiple times
+          livesDisplay.innerHTML = pixelHeart.repeat(lives);
+        } else {
+          livesDisplay.innerText = "💀";
+        }
+      }
+
+      function endGame(isVictory) {
+        document.getElementById("hud").style.visibility = "hidden";
+
+        if (isVictory) {
+          document.getElementById("victory-score").innerText = score;
+          switchScreen("victory-screen");
+          document.getElementById("victory-name-input").focus();
+        } else {
+          document.getElementById("final-score").innerText = score;
+          switchScreen("game-over-screen");
+          document.getElementById("name-input").focus();
+        }
+      }
+
+      // --- 4. LEADERBOARD & NAVIGATION ---
+      function switchScreen(screenId) {
+        document
+          .querySelectorAll(".screen")
+          .forEach((s) => s.classList.remove("active"));
+        document.getElementById(screenId).classList.add("active");
+      }
+
+      function saveScore() {
+        const input = document.getElementById("name-input");
+        processScoreSave(input);
+      }
+
+      function saveVictoryScore() {
+        const input = document.getElementById("victory-name-input");
+        processScoreSave(input);
+      }
+
+      function processScoreSave(inputElement) {
+        let name = inputElement.value.trim().toUpperCase();
+        if (!name) name = "AAA";
+
+        let highScores =
+          JSON.parse(localStorage.getItem("quoteQuestScores")) || [];
+        highScores.push({ name, score });
+        highScores.sort((a, b) => b.score - a.score);
+        highScores = highScores.slice(0, 5);
+
+        localStorage.setItem("quoteQuestScores", JSON.stringify(highScores));
+        inputElement.value = "";
+
+        renderLeaderboard();
+        switchScreen("start-screen");
+      }
+
+      function renderLeaderboard() {
+        const highScores =
+          JSON.parse(localStorage.getItem("quoteQuestScores")) || [];
+        const list = document.getElementById("leaderboard-list");
+        list.innerHTML = "";
+
+        if (highScores.length === 0) {
+          list.innerHTML = '<p class="empty-leaderboard">NO SCORES YET</p>';
+          return;
+        }
+
+        highScores.forEach((entry, index) => {
+          const div = document.createElement("div");
+          div.className = "leaderboard-entry";
+          div.innerHTML = `<span>${index + 1}. ${entry.name}</span> <span>${entry.score}</span>`;
+          list.appendChild(div);
+        });
+      }
+
+      // --- INITIALIZATION ---
+      window.onload = () => {
+        initTheme(); // Load theme right away
+        initializeDB();
+        renderLeaderboard();
+      };
+
+      document
+        .getElementById("name-input")
+        .addEventListener("keypress", function (e) {
+          if (e.key === "Enter") saveScore();
+        });
+      document
+        .getElementById("victory-name-input")
+        .addEventListener("keypress", function (e) {
+          if (e.key === "Enter") saveVictoryScore();
+        });
+    </script>
+  </body>
+</html>
